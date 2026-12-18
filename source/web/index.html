@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="chord-token" content="__CHORD_TOKEN__">
+  <title>Chord — 快捷键，一键到位</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="20x20" href="/favicon-20.png">
+  <link rel="icon" type="image/png" sizes="24x24" href="/favicon-24.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <button class="sidebar-scrim" id="sidebarScrim" aria-label="关闭导航" tabindex="-1"></button>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="34" height="34"><rect width="24" height="24" rx="2.4" fill="#141413"/><rect x="3" y="3" width="11" height="11" rx="2.3" fill="#fff"/><rect x="16" y="3" width="5" height="5" rx="1.3" fill="#c5bcff"/><rect x="16" y="10" width="5" height="9" rx="1.4" fill="#ffd8c0"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Chord</span>
+          <span class="brand-tag">your keys, conducted</span>
+        </div>
+        <button class="icon-btn sidebar-collapse" id="collapseBtn" title="折叠侧栏" aria-label="折叠侧栏">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav">
+        <div class="nav-label">工作台</div>
+        <a class="nav-item" href="#/hotkeys" data-view="hotkeys">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M6.5 9.5h.01M10.2 9.5h.01M13.9 9.5h.01M17.6 9.5h.01M6.5 12.8h.01M10.2 12.8h.01M13.9 12.8h.01M17.6 12.8h.01M8 15.6h8"/></svg>
+          <span>快捷键</span>
+          <span class="nav-count" id="navHotkeyCount" hidden>0</span>
+        </a>
+        <a class="nav-item" href="#/templates" data-view="templates">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M17.25 13.8v6.8M13.85 17.2h6.8"/></svg>
+          <span>模板</span>
+        </a>
+        <a class="nav-item" href="#/monitor" data-view="monitor">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12s-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+          <span>应用监听</span>
+          <span class="nav-count" id="navRuleCount" hidden>0</span>
+        </a>
+        <a class="nav-item" href="#/activity" data-view="activity">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.2-6 4.2 12 2.4-6H21"/></svg>
+          <span>触发记录</span>
+          <span class="nav-count" id="navLogCount" hidden>0</span>
+        </a>
+        <a class="nav-item" href="#/settings" data-view="settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9"/><path d="M19 6h1"/><path d="M4 12h2"/><path d="M12 12h8"/><path d="M4 18h8"/><path d="M18 18h2"/><circle cx="16" cy="6" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="18" r="2.2"/></svg>
+          <span>设置</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="side-status" id="sideStatus">
+        <div class="side-status-head">
+          <span class="status-orb" id="sideOrb"><span class="status-orb-core"></span></span>
+          <div class="side-text">
+            <div class="side-title" id="sideTitle">正在启动</div>
+            <div class="side-meta" id="sideMeta">正在读取状态…</div>
+          </div>
+        </div>
+        <div class="side-endpoint">
+          <span class="mono-label">KEY LISTENER</span>
+          <span class="mono-value" id="sideEndpoint">127.0.0.1</span>
+        </div>
+      </div>
+
+      <div class="side-foot">
+        <span class="mono" id="sideVersion">v1.0.0</span>
+        <span class="local-note"><span class="tiny-dot"></span>仅本机 · 免安装</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu" id="mobileMenu" aria-label="打开导航">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="crumbs">
+            <span class="crumb-root">本机</span>
+            <span class="crumb-sep">/</span>
+            <span id="crumbCurrent">快捷键</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="listen-pill" id="listenPill">
+            <span class="pill-dot"></span>
+            <span id="listenPillText">读取中…</span>
+          </div>
+          <button class="icon-btn" id="refreshBtn" title="立即刷新" aria-label="立即刷新">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.35 5.65"/><path d="M20 4v7h-7"/></svg>
+          </button>
+          <button class="master-switch" id="masterSwitch" role="switch" aria-checked="true" aria-label="快捷键监听开关" disabled>
+            <span class="master-label" id="masterLabel">监听中</span>
+            <span class="switch-track"><span class="switch-knob"></span></span>
+          </button>
+        </div>
+      </header>
+
+      <div class="notice-bar" id="noticeBar" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+        <span id="noticeText"></span>
+        <button class="notice-close" id="noticeClose" aria-label="关闭提示">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="view-root" id="viewRoot"></div>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText">
+      <div class="modal-icon" id="modalIcon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      </div>
+      <h2 id="modalTitle">确认操作</h2>
+      <p id="modalText"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="modalCancel" data-action="modal-cancel">取消</button>
+        <button class="btn primary" id="modalConfirm" data-action="modal-confirm">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="goodbye" id="goodbye" hidden>
+    <div class="goodbye-card">
+      <div class="brand-mark goodbye-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="56" height="56"><rect width="24" height="24" rx="2.4" fill="#141413"/><rect x="3" y="3" width="11" height="11" rx="2.3" fill="#fff"/><rect x="16" y="3" width="5" height="5" rx="1.3" fill="#c5bcff"/><rect x="16" y="10" width="5" height="9" rx="1.4" fill="#ffd8c0"/></svg>
+      </div>
+      <div class="eyebrow">UNTIL NEXT TIME</div>
+      <h1>Chord 已退出</h1>
+      <p>快捷键监听已经停止，现在可以安全关闭这个窗口。</p>
+      <span class="goodbye-note">下次打开 Chord 时，会重新载入你保存的快捷键。</span>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
