@@ -254,6 +254,9 @@ func (a *App) OpenWindow() {
 	for time.Now().Before(deadline) {
 		time.Sleep(90 * time.Millisecond)
 		if hwnd := findChordWindow(a.uiPID); hwnd != 0 {
+			centerChordWindow(hwnd)
+			time.Sleep(120 * time.Millisecond)
+			centerChordWindow(hwnd)
 			activateChordWindow(hwnd)
 			ensureTaskbarIcon(hwnd)
 			return
@@ -279,6 +282,8 @@ func (a *App) Quit() {
 		a.tray.Remove()
 	}
 	closeChordWindows()
+	time.Sleep(500 * time.Millisecond)
+	cleanUiCache(filepath.Join(a.dataDir, "ui-profile"), 4)
 	if a.srv != nil {
 		_ = a.srv.Close()
 	}

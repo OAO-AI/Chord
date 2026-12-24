@@ -46,7 +46,15 @@ func openAppWindow(url, profileDir string) int {
 			"--disable-sync",
 			"--disable-background-mode",
 			"--no-service-autorun",
-			"--disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2",
+			"--disable-component-update",
+			"--disable-background-networking",
+			"--disable-domain-reliability",
+			"--no-pings",
+			"--disable-client-side-phishing-detection",
+			"--disable-extensions",
+			"--disk-cache-size=20971520",
+			"--media-cache-size=10485760",
+			"--disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2,OptimizationHints",
 			"--window-size=1320,860",
 		)
 		if err := cmd.Start(); err == nil {

@@ -38,6 +38,7 @@ func main() {
 	}
 	closeLog := initLogging(dataDir)
 	defer closeLog()
+	cleanUiCache(filepath.Join(dataDir, "ui-profile"), 1)
 	log.Printf("%s %s starting; data=%s api=%d", appName, appVersion, dataDir, *apiPort)
 
 	if !*noSingle {
