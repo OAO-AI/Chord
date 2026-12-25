@@ -143,6 +143,11 @@ type App struct {
 	logs     []LogEntry
 	quitting bool
 
+	// Cached autostart state: the registry is read once, then kept in sync
+	// with UpdateSettings so Snapshot does not hit the registry on every poll.
+	autoStart      bool
+	autoStartKnown bool
+
 	hm      *HotkeyManager
 	mon     *InputMonitor
 	obs     *Observer
@@ -486,10 +491,20 @@ func (a *App) Snapshot() StateSnapshot {
 		HookError: a.hookErr,
 		LogCount:  len(a.logs),
 		UptimeSec: int64(time.Since(a.started).Seconds()),
+		Autostart: a.autoStartLocked(),
 	}
 	a.mu.Unlock()
-	snap.Autostart = isAutoStartEnabled()
 	return snap
+}
+
+// autoStartLocked returns the cached autostart state, reading the registry at
+// most once per process. Caller holds a.mu.
+func (a *App) autoStartLocked() bool {
+	if !a.autoStartKnown {
+		a.autoStart = isAutoStartEnabled()
+		a.autoStartKnown = true
+	}
+	return a.autoStart
 }
 
 func (a *App) Logs() []LogEntry {
@@ -508,93 +523,6 @@ func (a *App) ClearLogs() {
 
 // ---------- mutations ----------
 
-func (a *App) CreateHotkey(in HotkeyInput) (HotkeyView, error) {
-	enabled := true
-	if in.Enabled != nil {
-		enabled = *in.Enabled
-	}
-	h := Hotkey{
-		ID:        newHotkeyID(),
-		Name:      in.Name,
-		Combo:     in.Combo,
-		Enabled:   enabled,
-		Action:    in.Action,
-		CreatedAt: time.Now().Format(time.RFC3339),
-	}
-	err := a.mutate(func(cfg *Config) error {
-		if err := validateHotkey(&h, cfg.Hotkeys); err != nil {
-			return err
-		}
-		cfg.Hotkeys = append(cfg.Hotkeys, h)
-		return nil
-	})
-	if err != nil {
-		return HotkeyView{}, err
-	}
-	v, _ := a.viewOf(h.ID)
-	return v, nil
-}
-
-func (a *App) UpdateHotkey(id string, in HotkeyInput) (HotkeyView, error) {
-	err := a.mutate(func(cfg *Config) error {
-		idx := cfg.indexOf(id)
-		if idx < 0 {
-			return errNotFound
-		}
-		cur := cfg.Hotkeys[idx]
-		cand := cur
-		cand.Name = in.Name
-		cand.Combo = in.Combo
-		cand.Action = in.Action
-		if in.Enabled != nil {
-			cand.Enabled = *in.Enabled
-		}
-		others := make([]Hotkey, 0, len(cfg.Hotkeys)-1)
-		for i, o := range cfg.Hotkeys {
-			if i != idx {
-				others = append(others, o)
-			}
-		}
-		if err := validateHotkey(&cand, others); err != nil {
-			return err
-		}
-		cfg.Hotkeys[idx] = cand
-		return nil
-	})
-	if err != nil {
-		return HotkeyView{}, err
-	}
-	v, _ := a.viewOf(id)
-	return v, nil
-}
-
-func (a *App) DeleteHotkey(id string) error {
-	return a.mutate(func(cfg *Config) error {
-		idx := cfg.indexOf(id)
-		if idx < 0 {
-			return errNotFound
-		}
-		cfg.Hotkeys = append(cfg.Hotkeys[:idx], cfg.Hotkeys[idx+1:]...)
-		return nil
-	})
-}
-
-func (a *App) SetEnabled(id string, enabled bool) (HotkeyView, error) {
-	err := a.mutate(func(cfg *Config) error {
-		idx := cfg.indexOf(id)
-		if idx < 0 {
-			return errNotFound
-		}
-		cfg.Hotkeys[idx].Enabled = enabled
-		return nil
-	})
-	if err != nil {
-		return HotkeyView{}, err
-	}
-	v, _ := a.viewOf(id)
-	return v, nil
-}
-
 func (a *App) SetPaused(paused bool) error {
 	return a.mutate(func(cfg *Config) error {
 		cfg.Paused = paused
@@ -607,6 +535,10 @@ func (a *App) UpdateSettings(in SettingsInput) error {
 		if err := setAutoStart(*in.Autostart); err != nil {
 			return err
 		}
+		a.mu.Lock()
+		a.autoStart = *in.Autostart
+		a.autoStartKnown = true
+		a.mu.Unlock()
 	}
 	if in.Silent != nil {
 		return a.mutate(func(cfg *Config) error {
@@ -615,134 +547,6 @@ func (a *App) UpdateSettings(in SettingsInput) error {
 		})
 	}
 	return nil
-}
-
-// Probe reports whether a combination is free: first against Chord's own
-// list, then against the operating system.
-func (a *App) Probe(rawCombo, excludeID string) ProbeResult {
-	c, err := ParseCombo(rawCombo)
-	if err != nil {
-		return ProbeResult{OK: false, Reason: "invalid", Message: err.Error()}
-	}
-	a.mu.Lock()
-	for _, h := range a.cfg.Hotkeys {
-		if h.ID == excludeID {
-			continue
-		}
-		oc, perr := ParseCombo(h.Combo)
-		if perr == nil && oc.Mods == c.Mods && oc.VK == c.VK {
-			a.mu.Unlock()
-			return ProbeResult{OK: false, Reason: "internal", Message: fmt.Sprintf("与「%s」使用了相同的组合", h.Name)}
-		}
-	}
-	a.mu.Unlock()
-	if a.hm == nil {
-		return ProbeResult{OK: true}
-	}
-	free, code := a.hm.Probe(c.Mods, c.VK)
-	if free {
-		if a.obs != nil {
-			if app, n, global, ok := a.obs.NoticeFor(c.String()); ok {
-				switch {
-				case global && app != "":
-					return ProbeResult{OK: true, Notice: fmt.Sprintf("组合可用，但近期作为全局热键被 %s 响应了 %d 次，可能已被该应用占用；如需接管它，请到「应用监听」里建一条规则。", app, n)}
-				case global:
-					return ProbeResult{OK: true, Notice: fmt.Sprintf("组合可用，但近期被其他应用作为全局热键使用过 %d 次（未能识别响应应用）。", n)}
-				case app != "":
-					return ProbeResult{OK: true, Notice: fmt.Sprintf("组合可用，但近期在 %s 中按下过 %d 次，可能已被该应用内部使用。仍可使用；若需接管它，请到「应用监听」里建一条规则。", app, n)}
-				}
-			}
-		}
-		return ProbeResult{OK: true}
-	}
-	if code == errHotkeyAlreadyRegistered {
-		return ProbeResult{OK: false, Reason: "occupied", Message: "该组合已被其他程序或系统占用"}
-	}
-	return ProbeResult{OK: false, Reason: "error", Message: fmt.Sprintf("系统无法注册该组合（错误码 %d）", code)}
-}
-
-// exportFile is the JSON document produced by GET /api/export and accepted by
-// POST /api/import.
-type exportFile struct {
-	App        string    `json:"app"`
-	Version    string    `json:"version"`
-	ExportedAt string    `json:"exported_at,omitempty"`
-	Silent     bool      `json:"silent"`
-	Observe    *bool     `json:"observe,omitempty"`
-	Hotkeys    []Hotkey  `json:"hotkeys"`
-	AppRules   []AppRule `json:"app_rules"`
-}
-
-func (a *App) Export() exportFile {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	hs := make([]Hotkey, len(a.cfg.Hotkeys))
-	copy(hs, a.cfg.Hotkeys)
-	rs := make([]AppRule, len(a.cfg.AppRules))
-	copy(rs, a.cfg.AppRules)
-	observe := a.cfg.Observe
-	return exportFile{
-		App:        "chord",
-		Version:    appVersion,
-		ExportedAt: time.Now().Format(time.RFC3339),
-		Silent:     a.cfg.Silent,
-		Observe:    &observe,
-		Hotkeys:    hs,
-		AppRules:   rs,
-	}
-}
-
-// Import validates the whole document first, then replaces the current list.
-func (a *App) Import(raw []byte) (int, error) {
-	var doc exportFile
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return 0, errors.New("不是有效的配置文件（JSON 解析失败）")
-	}
-	if doc.Hotkeys == nil {
-		return 0, errors.New("配置文件中没有 hotkeys 列表")
-	}
-	clean := make([]Hotkey, 0, len(doc.Hotkeys))
-	for i, h := range doc.Hotkeys {
-		h.ID = newHotkeyID()
-		if h.CreatedAt == "" {
-			h.CreatedAt = time.Now().Format(time.RFC3339)
-		}
-		if err := validateHotkey(&h, clean); err != nil {
-			return 0, fmt.Errorf("第 %d 条快捷键无效：%v", i+1, err)
-		}
-		clean = append(clean, h)
-	}
-	// app_rules is optional so v1.0 export files still import cleanly; when it
-	// is present (even as []) it replaces the current rules.
-	var cleanRules []AppRule
-	if doc.AppRules != nil {
-		cleanRules = make([]AppRule, 0, len(doc.AppRules))
-		for i, r := range doc.AppRules {
-			r.ID = newRuleID()
-			if r.CreatedAt == "" {
-				r.CreatedAt = time.Now().Format(time.RFC3339)
-			}
-			if err := validateAppRule(&r, cleanRules); err != nil {
-				return 0, fmt.Errorf("第 %d 条应用规则无效：%v", i+1, err)
-			}
-			cleanRules = append(cleanRules, r)
-		}
-	}
-	err := a.mutate(func(cfg *Config) error {
-		cfg.Hotkeys = clean
-		cfg.Silent = doc.Silent
-		if doc.Observe != nil {
-			cfg.Observe = *doc.Observe
-		}
-		if cleanRules != nil {
-			cfg.AppRules = cleanRules
-		}
-		return nil
-	})
-	if err != nil {
-		return 0, err
-	}
-	return len(clean), nil
 }
 
 // ---------- triggering ----------

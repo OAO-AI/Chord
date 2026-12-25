@@ -284,48 +284,34 @@ func trayWndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 }
 
 func (t *Tray) showMenu() {
-	var pt point
-	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
-	menu, _, _ := procCreatePopupMenu.Call()
-	if menu == 0 {
-		return
-	}
-	defer procDestroyMenu.Call(menu)
-	appendMenuItem := func(flags uintptr, id uintptr, text string) {
-		p, _ := syscall.UTF16PtrFromString(text)
-		procAppendMenuW.Call(menu, flags, id, uintptr(unsafe.Pointer(p)))
-	}
 	t.mu.Lock()
 	active := t.active
+	tip := t.tip
 	t.mu.Unlock()
 
-	appendMenuItem(mfString, 1, "打开 Chord")
-	appendMenuItem(mfSeparator, 0, "")
-	if active {
-		appendMenuItem(mfString, 2, "暂停全部快捷键")
-	} else {
-		appendMenuItem(mfString, 2, "恢复快捷键监听")
+	entries := []trayMenuEntry{
+		{kind: menuKindHeading, text: "Chord"},
+		{kind: menuKindStatus, text: trayMenuStatus(tip, "正在启动")},
+		{kind: menuKindSep},
+		{kind: menuKindItem, text: "打开 Chord", click: func() {
+			if t.onOpen != nil {
+				go t.onOpen()
+			}
+		}},
+		{kind: menuKindSep},
+		{kind: menuKindCheck, text: "启用快捷键监听", checked: active, click: func() {
+			if t.onToggle != nil {
+				go t.onToggle()
+			}
+		}},
+		{kind: menuKindSep},
+		{kind: menuKindItem, text: "退出 Chord", click: func() {
+			if t.onExit != nil {
+				go t.onExit()
+			}
+		}},
 	}
-	appendMenuItem(mfSeparator, 0, "")
-	appendMenuItem(mfString, 3, "退出 Chord")
-
-	procSetForegroundWindow.Call(t.hwnd)
-	cmd, _, _ := procTrackPopupMenu.Call(menu, tpmReturnCmd|tpmNoNotify|tpmRightButton, uintptr(pt.X), uintptr(pt.Y), 0, t.hwnd, 0)
-	procPostMessageW.Call(t.hwnd, 0, 0, 0)
-	switch cmd {
-	case 1:
-		if t.onOpen != nil {
-			go t.onOpen()
-		}
-	case 2:
-		if t.onToggle != nil {
-			go t.onToggle()
-		}
-	case 3:
-		if t.onExit != nil {
-			go t.onExit()
-		}
-	}
+	showTrayMenu("ChordTrayMenuClass", entries)
 }
 
 // SetStatus refreshes the tray tooltip and remembers whether listening is active.

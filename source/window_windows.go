@@ -28,15 +28,6 @@ var (
 	closeWinCallback = syscall.NewCallback(closeChordProc)
 )
 
-// isChordWindowTitle matches the document titles used by Chord's own UI
-// ("Chord — 快捷键管理", "Chord — 已暂停", ...).
-func isChordWindowTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	// Only the em dash used by Chord's own page titles counts; File Explorer
-	// titles such as "Chord - 文件资源管理器" must not be mistaken for it.
-	return t == "Chord" || strings.HasPrefix(t, "Chord — ")
-}
-
 func chordWinProc(hwnd, _ uintptr) uintptr {
 	if r, _, _ := procIsWindowVisible.Call(hwnd); r == 0 {
 		return 1
@@ -61,14 +52,8 @@ func chordWinProc(hwnd, _ uintptr) uintptr {
 	}
 	// Ignore the hidden tray window and other tiny helper windows; minimised
 	// browser windows keep a placeholder rectangle, so only size-check normal ones.
-	if iconic, _, _ := procIsIconic.Call(hwnd); iconic == 0 {
-		var rc winRect
-		if ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rc))); ok == 0 {
-			return 1
-		}
-		if rc.Right-rc.Left < 300 || rc.Bottom-rc.Top < 200 {
-			return 1
-		}
+	if !windowMinSizeOK(hwnd, 300, 200) {
+		return 1
 	}
 	enumChordHwnd = hwnd
 	return 0
@@ -115,16 +100,7 @@ func isRealChordWindow(hwnd uintptr) bool {
 	if !isChordWindowTitle(windowTitle(hwnd)) {
 		return false
 	}
-	if iconic, _, _ := procIsIconic.Call(hwnd); iconic == 0 {
-		var rc winRect
-		if ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rc))); ok == 0 {
-			return false
-		}
-		if rc.Right-rc.Left < 300 || rc.Bottom-rc.Top < 200 {
-			return false
-		}
-	}
-	return true
+	return windowMinSizeOK(hwnd, 300, 200)
 }
 
 func closeChordProc(hwnd, _ uintptr) uintptr {
